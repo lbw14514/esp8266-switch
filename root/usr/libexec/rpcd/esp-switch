@@ -103,7 +103,8 @@ discover() {
 	grep '^=' "$raw" 2>/dev/null | awk -F';' '$2 == "br-lan" && $3 == "IPv4"' >"$pick"
 	[ -s "$pick" ] || grep '^=' "$raw" 2>/dev/null | awk -F';' '$3 == "IPv4" && $2 != "lo" && $2 != "docker0"' >"$pick"
 	rm -f "$raw"
-	local mark iface proto svcname stype _domain host addr port txt id hname
+	# shellcheck disable=SC2034  # 只有 mark host addr txt id hname 会被用到 其余只用于按位置切字段
+	local mark iface proto svcname stype domain host addr port txt id hname
 	local seen=""
 	while IFS=';' read -r mark iface proto svcname stype domain host addr port txt; do
 		[ "$mark" = "=" ] || continue
