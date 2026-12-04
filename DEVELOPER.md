@@ -2,15 +2,16 @@
 
 ## 仓库范围
 
-本仓库只含软路由侧的 LuCI 插件 即 `root/` 下的页面 rpcd 后端与 CGI 入口 ESP8266 固件工程另存 不在本仓库 固件行为以设备实际为准
+本仓库包含软路由侧的 LuCI 插件 (即 `root/` 下的页面 rpcd 后端与 CGI 入口) 与 ESP8266 固件工程 (`firmware/`) 两部分 固件行为以设备实际为准
 
 ## 固件编译与烧录
 
 需要装好 PlatformIO 并接好串口
 
 ```bash
+cd firmware
 pio run                # 编译
-pio run -t upload      # 烧录，需要接好串口
+pio run -t upload      # 烧录 需要接好串口
 pio device monitor     # 串口 115200
 ```
 

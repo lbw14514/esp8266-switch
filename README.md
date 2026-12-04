@@ -28,7 +28,7 @@
 
 ## 固件
 
-编译与烧录命令见 [DEVELOPER.md](DEVELOPER.md)
+源码在 [firmware/](firmware/) 编译与烧录命令见 [DEVELOPER.md](DEVELOPER.md)
 
 ### 首次配网
 

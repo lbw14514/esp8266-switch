@@ -1,3 +1,5 @@
 dist/
 parts/
 __pycache__/
+.pio/
+firmware/.pio/
