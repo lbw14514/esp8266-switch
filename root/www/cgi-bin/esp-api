@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=dash
 
 reply() {
 	printf 'Content-Type: application/json\r\n'
@@ -8,6 +9,7 @@ reply() {
 	exit 0
 }
 
+# 只允许传脚本内写死的常量 值里带引号会破坏 JSON 需要拼外部值时改用 jsonfilter 构造
 err() {
 	reply "{\"error\":\"$1\"}"
 }
@@ -33,15 +35,52 @@ esac
 STORED="$(uci -q get esp-switch.settings.webui_password)"
 [ -n "$STORED" ] || err "no_password"
 
+# 失败计数按客户端 IP 记到 /tmp 不进 flash 简单计数 并发下允许少量偏差
+if [ -n "${REMOTE_ADDR:-}" ]; then
+	FAIL_FILE="/tmp/esp-switch-auth.$(printf '%s' "$REMOTE_ADDR" | tr -cd '0-9a-fA-F.:')"
+else
+	FAIL_FILE="/tmp/esp-switch-auth.global"
+fi
+now="$(date +%s)"
+fails=0
+last=0
+[ -f "$FAIL_FILE" ] && read -r last fails <"$FAIL_FILE" 2>/dev/null
+case "${last}${fails}" in
+*[!0-9]*) last=0; fails=0 ;;
+esac
+[ $((now - last)) -ge 60 ] && fails=0
+[ "$fails" -ge 5 ] && err "too many attempts"
+
+auth_failed() {
+	rm -f "$FAIL_FILE" 2>/dev/null
+	printf '%s %s\n' "$now" "$((fails + 1))" >"$FAIL_FILE"
+	err "unauthorized"
+}
+
 PASS="$(printf '%s' "$BODY" | jsonfilter -e '@.pass' 2>/dev/null)"
 if [ -z "$PASS" ]; then
 	case "${HTTP_AUTHORIZATION:-}" in
 	Basic\ *) PASS="$(printf '%s' "${HTTP_AUTHORIZATION#Basic }" | base64 -d 2>/dev/null | sed 's/:.*//')" ;;
 	esac
 fi
-HASH=""
-[ -n "$PASS" ] && HASH="$(printf '%s' "$PASS" | sha256sum | cut -d' ' -f1)"
-[ -n "$HASH" ] && [ "$HASH" = "$STORED" ] || err "unauthorized"
+ok=0
+case "$STORED" in
+'$6$'*)
+	# 新格式 $6$盐$哈希 用存储值里的盐重算 老的无盐 sha256 走下面分支继续可用
+	salt="$(printf '%s' "$STORED" | sed -n 's/^\$6\$\([^$]*\)\$.*/\1/p')"
+	if [ -n "$PASS" ] && [ -n "$salt" ] && command -v openssl >/dev/null 2>&1; then
+		calc="$(openssl passwd -6 -salt "$salt" "$PASS" 2>/dev/null)"
+		[ -n "$calc" ] && [ "$calc" = "$STORED" ] && ok=1
+	fi
+	;;
+*)
+	calc=""
+	[ -n "$PASS" ] && calc="$(printf '%s' "$PASS" | sha256sum | cut -d' ' -f1)"
+	[ -n "$calc" ] && [ "$calc" = "$STORED" ] && ok=1
+	;;
+esac
+[ "$ok" = "1" ] || auth_failed
+rm -f "$FAIL_FILE"
 
 OUT="$(ubus -t 45 call esp-switch "$METHOD" "$PARAMS" 2>/dev/null)"
 case "$OUT" in

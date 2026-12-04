@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [ luci-app ]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: shell 语法检查
+        run: |
+          sh -n root/usr/libexec/rpcd/esp-switch
+          sh -n root/www/cgi-bin/esp-api
+          sh -n tests/uci_stub.sh
+          sh -n tests/unique_name_test.sh
+
+      - name: shellcheck
+        run: |
+          shellcheck -S warning \
+            root/usr/libexec/rpcd/esp-switch \
+            root/www/cgi-bin/esp-api \
+            tests/uci_stub.sh \
+            tests/unique_name_test.sh
+
+      - name: JSON 语法检查
+        run: |
+          python3 -c "import json,sys;[json.load(open(p,encoding='utf-8')) for p in sys.argv[1:]]" \
+            root/usr/share/luci/menu.d/luci-app-esp-switch.json \
+            root/usr/share/rpcd/acl.d/luci-app-esp-switch.json
+
+      - name: 单元测试
+        run: sh tests/unique_name_test.sh

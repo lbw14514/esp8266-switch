@@ -1,7 +1,11 @@
 #!/bin/sh
+# shellcheck shell=dash
+# 下面两处按空格分词是有意的 dev_secs 与 ignore_secs 每次吐一个节名
+# shellcheck disable=SC2046
 . /usr/share/libubox/jshn.sh
 
 CFG=esp-switch
+CH_COUNT=3
 CURL=/usr/bin/curl
 [ -x "$CURL" ] || CURL=curl
 
@@ -31,6 +35,21 @@ is_paired() {
 
 is_ignored() {
 	[ -n "$(uci -q get "$CFG.ignore_$1")" ]
+}
+
+rand_salt() {
+	tr -dc 'a-zA-Z0-9' </dev/urandom | head -c 16
+}
+
+# 存储格式 $6$盐$哈希 openssl 缺失时退回无盐 sha256 由 settings 输出 weak_hash 标记
+hash_password() {
+	local pw="$1" salt out
+	salt="$(rand_salt)"
+	out="$(openssl passwd -6 -salt "$salt" "$pw" 2>/dev/null)"
+	case "$out" in
+	'$6$'*) printf '%s' "$out" ;;
+	*) printf '%s' "$pw" | sha256sum | cut -d' ' -f1 ;;
+	esac
 }
 
 unique_name() {
@@ -70,6 +89,8 @@ pair_device() {
 	[ "$changed" = "1" ] && uci -q commit "$CFG"
 	return 0
 }
+
+# TEST-EXTRACT-END tests/unique_name_test.sh 抽取到此行 勿删
 
 discover() {
 	local out="$1"
@@ -162,8 +183,6 @@ item_json() {
 	json_add_string b2 "$b2"
 	json_add_string a3 "$a3"
 	json_add_string b3 "$b3"
-	json_add_string pinA "$a1"
-	json_add_string pinB "$b1"
 	json_add_string pins "$pins"
 	json_dump | tr -d '\n'
 }
@@ -272,8 +291,8 @@ pulse() {
 	json_get_var address address
 	json_get_var ch ch
 	json_get_var ms ms
-	[ -z "$ms" ] && ms="$(uci -q get $CFG.settings.pulse_ms)"
-	[ -z "$ms" ] && ms=500
+	[ -z "$ms" ] && ms="$(uci -q get "$CFG.settings.pulse_ms")"
+	[ -z "$ms" ] && ms=500   # 兜底 正常值来源只有 /etc/config/esp-switch 的 settings.pulse_ms
 	json_init
 	if [ -z "$address" ] || [ -z "$ch" ]; then
 		json_add_boolean ok 0
@@ -312,7 +331,7 @@ save() {
 	[ -n "$name" ] && uci -q set "$CFG.$sec.name=$name"
 	[ -n "$address" ] && uci -q set "$CFG.$sec.address=$address"
 	local i key val
-	for i in 1 2 3 4; do
+	for i in $(seq 1 "$CH_COUNT"); do
 		for key in "ch$i" "a$i" "b$i"; do
 			val=""
 			json_get_var val "$key"
@@ -326,7 +345,7 @@ save() {
 		if [ -n "$name" ]; then
 			"$CURL" -s -m 3 -X POST --data-urlencode "name=$name" "http://$address/api/config" >/dev/null 2>&1 || ok=0
 		fi
-		for i in 1 2 3 4; do
+		for i in $(seq 1 "$CH_COUNT"); do
 			for key in "ch$i" "a$i" "b$i"; do
 				val="$(uci -q get "$CFG.$sec.$key")"
 				if [ -n "$val" ]; then
@@ -344,25 +363,28 @@ save() {
 }
 
 settings() {
-	local pulse_ms discover_timeout webui_password
+	local pulse_ms webui_password stored
 	json_get_var pulse_ms pulse_ms
-	json_get_var discover_timeout discover_timeout
 	json_get_var webui_password webui_password
 	[ -n "$pulse_ms" ] && uci -q set "$CFG.settings.pulse_ms=$pulse_ms"
-	[ -n "$discover_timeout" ] && uci -q set "$CFG.settings.discover_timeout=$discover_timeout"
 	if [ -n "$webui_password" ]; then
 		if [ "$webui_password" = "none" ]; then
 			uci -q delete "$CFG.settings.webui_password"
 		else
-			uci -q set "$CFG.settings.webui_password=$(printf '%s' "$webui_password" | sha256sum | cut -d' ' -f1)"
+			uci -q set "$CFG.settings.webui_password=$(hash_password "$webui_password")"
 		fi
 	fi
 	uci -q commit "$CFG"
+	stored="$(uci -q get "$CFG.settings.webui_password")"
 	json_init
 	json_add_boolean ok 1
-	json_add_string pulse_ms "$(uci -q get $CFG.settings.pulse_ms)"
-	json_add_string discover_timeout "$(uci -q get $CFG.settings.discover_timeout)"
-	json_add_boolean webui_enabled "$([ -n "$(uci -q get $CFG.settings.webui_password)" ] && echo 1 || echo 0)"
+	json_add_string pulse_ms "$(uci -q get "$CFG.settings.pulse_ms")"
+	json_add_boolean webui_enabled "$([ -n "$stored" ] && echo 1 || echo 0)"
+	# 存的是无盐 sha256 说明目标机没 openssl 前端不读这个字段
+	case "$stored" in
+	''|'$6$'*) json_add_boolean weak_hash 0 ;;
+	*) json_add_boolean weak_hash 1 ;;
+	esac
 	json_dump
 }
 
@@ -406,7 +428,6 @@ list)
 	json_close_object
 	json_add_object settings
 	json_add_string pulse_ms ""
-	json_add_string discover_timeout ""
 	json_add_string webui_password ""
 	json_close_object
 	json_dump
