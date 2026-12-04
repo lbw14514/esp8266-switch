@@ -43,7 +43,7 @@
 
 | 请求 | 说明 |
 | --- | --- |
-| `GET /api/info` | 设备信息 含可选引脚池 `pins` 与四路通道状态 |
+| `GET /api/info` | 设备信息 含可选引脚池 `pins` 与三路通道状态 |
 | `GET /api/pulse?ch=1&ms=500` | 触发第 1 路 pinA 与 pinB 同时拉低 500ms（`ch=all` 表示全部） |
 | `GET/POST /api/config?name=xx&ch1=A&a1=12&b1=13&pulse_ms=500` | 改名 设置通道名与每路两个引脚 脉冲时长 |
 | `GET /api/scan` | 扫描周边 WiFi |
@@ -51,7 +51,7 @@
 | `GET /api/reset` | 清除配置并回到配网模式 |
 | `GET /api/reboot` | 重启设备 |
 
-设备通过 mDNS 广播 `_esp-switch._tcp` 服务 TXT 记录含 `id`（MAC 无冒号）`host` `fw` `ch=4` OTA 主机名与设备名一致
+设备通过 mDNS 广播 `_esp-switch._tcp` 服务 TXT 记录含 `id`（MAC 无冒号）`host` `fw` `ch=3` OTA 主机名与设备名一致
 
 ## 路由器插件
 

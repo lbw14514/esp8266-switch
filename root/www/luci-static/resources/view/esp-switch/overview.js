@@ -78,7 +78,7 @@ var pairDevice = function(p) {
 var callSettings = rpc.declare({
 	object: 'esp-switch',
 	method: 'settings',
-	params: [ 'pulse_ms', 'discover_timeout', 'webui_password' ],
+	params: [ 'pulse_ms', 'webui_password' ],
 	expect: {}
 });
 
@@ -88,7 +88,15 @@ return view.extend({
 	asking: false,
 
 	load: function() {
-		return callDevices('0', '0');
+		var self = this;
+		// 默认脉冲时长以 settings 接口为准 500 只是接口不可用时的兜底
+		return callSettings('', '').then(function(res) {
+			if (res && res.pulse_ms)
+				self.pulseMs = parseInt(res.pulse_ms, 10) || self.pulseMs;
+		}).catch(function() {
+		}).then(function() {
+			return callDevices('0', '0');
+		});
 	},
 
 	channelNames: function(dev) {
@@ -224,7 +232,7 @@ return view.extend({
 		apply();
 		var channels = [];
 		for (var j = 0; j < CH_COUNT; j++)
-			channels.push(E('div', { 'style': 'display:flex;gap:6px;align-items:center' }, [
+			channels.push(E('div', { 'style': 'display:flex;gap:8px;align-items:center' }, [
 				chInputs[j], selA[j], E('span', { 'class': 'cbi-value-description' }, [ '↔' ]), selB[j], buttons[j]
 			]));
 		var row = E('tr', { 'class': 'tr' }, [
@@ -451,9 +459,9 @@ return view.extend({
 						E('button', {
 							'class': 'btn cbi-button cbi-button-save',
 							'click': function() {
-								self.pulseMs = parseInt(pulseInput.value, 10) || 500;
+								self.pulseMs = parseInt(pulseInput.value, 10) || self.pulseMs;
 								pulseInput.value = String(self.pulseMs);
-								return callSettings(String(self.pulseMs), '', '').then(function() {
+								return callSettings(String(self.pulseMs), '').then(function() {
 									ui.addNotification(null, E('p', {}, [ '已保存脉冲时长' ]));
 								});
 							}
@@ -497,7 +505,7 @@ return view.extend({
 							'class': 'btn cbi-button cbi-button-save',
 							'click': function() {
 								var v = gateInput.value;
-								return callSettings('', '', v).then(function() {
+								return callSettings('', v).then(function() {
 									gateInput.value = '';
 									ui.addNotification(null, E('p', {}, [ v === 'none' ? '已关闭独立界面' : (v ? '已设置独立界面密码' : '未修改') ]));
 								});

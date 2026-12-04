@@ -8,10 +8,10 @@
 :root{--bg:#0f1319;--card:#171d26;--line:#273040;--fg:#e6edf3;--mut:#8794a5;--acc:#2f81f7;--ok:#2ea043;--wa:#d29922;--dan:#da3633}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
 h1{font-size:17px;margin:0;font-weight:600}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,input,select{font:inherit;color:var(--fg);background:#1f2733;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button,input,select{font:inherit;color:var(--fg);background:#1f2733;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
 button{cursor:pointer}
 button:hover{border-color:var(--acc)}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -19,34 +19,34 @@ button.danger{background:#2a1518;border-color:#5c2226;color:#ff9a9a}
 button.ghost{background:transparent}
 a{color:var(--acc)}
 input[type=number]{width:5.5em}
-main{padding:16px 18px 40px;max-width:1180px;margin:0 auto}
-#msg{min-height:22px;color:var(--mut);margin-bottom:8px}
+main{padding:16px;max-width:1180px;margin:0 auto}
+#msg{min-height:24px;color:var(--mut);margin-bottom:8px}
 #msg.err{color:#ff9a9a}
 #msg.ok{color:#7ee787}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
 .card h2{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mut{color:var(--mut);font-size:12.5px}
-.tag{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid}
+.tag{font-size:12px;padding:4px 8px;border-radius:16px;border:1px solid}
 .tag.ok{color:#7ee787;border-color:#2ea04355;background:#2ea04322}
 .tag.wa{color:#e3b341;border-color:#d2992255;background:#d2992222}
-.ch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.ch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .ch input[type=text]{width:5.5em}
 .ch select{width:7.5em}
 .sep{color:var(--mut)}
-.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(430px,1fr))}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(430px,1fr))}
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 #modal.on{display:flex}
 #gate{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
 #gate.on{display:flex}
-#gate .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:380px;width:100%}
-#gate h3{margin:0 0 6px;font-size:16px}
+#gate .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:380px;width:100%}
+#gate h3{margin:0 0 8px;font-size:16px}
 #gate .row{display:flex;gap:8px;margin-top:12px}
 #gate input{flex:1}
-#modal .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:420px;width:100%}
+#modal .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:420px;width:100%}
 #modal h3{margin:0 0 8px;font-size:16px}
-#modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-.empty{color:var(--mut);text-align:center;padding:26px 0}
+#modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.empty{color:var(--mut);text-align:center;padding:24px 0}
 </style>
 </head>
 <body>
@@ -86,7 +86,7 @@ main{padding:16px 18px 40px;max-width:1180px;margin:0 auto}
 <script>
 'use strict';
 var CH = 3;
-var pulseMs = 500;
+var pulseMs = 500; // 兜底值 正常从 settings 接口读
 var asking = false;
 var lastIds = null;
 
@@ -339,7 +339,7 @@ function refresh(scan) {
 
 function boot() {
 	api('settings', {}).then(function (r) {
-		if (r && r.pulse_ms) pulseMs = parseInt(r.pulse_ms, 10) || 500;
+		if (r && r.pulse_ms) pulseMs = parseInt(r.pulse_ms, 10) || pulseMs;
 	}).catch(function () {
 	}).then(function () {
 		document.getElementById('pulse').value = String(pulseMs);
@@ -379,12 +379,12 @@ document.getElementById('gate-pass').addEventListener('keydown', function (ev) {
 start();
 
 document.getElementById('b-pulse').onclick = function () {
-	var v = parseInt(document.getElementById('pulse').value, 10) || 500;
+	var v = parseInt(document.getElementById('pulse').value, 10) || pulseMs;
 	if (v < 100) v = 100;
 	if (v > 5000) v = 5000;
 	pulseMs = v;
 	document.getElementById('pulse').value = String(v);
-	api('settings', { pulse_ms: String(v), discover_timeout: '' }).then(function () {
+	api('settings', { pulse_ms: String(v) }).then(function () {
 		say('已保存脉冲时长 ' + v + ' ms', 'ok');
 	}).catch(function (e) { say(e.message, 'err'); });
 };
